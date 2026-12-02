@@ -70,12 +70,12 @@ The initial coverage recipe ranks each connected polygon component using:
 
 ```yaml
 param:image_rank_function: >-
-  5 * log(max({stat:area_crs}, 1) / 1000000) / log(2)
+  5 * log(max({stat:polygon_area}, 1) / 1000000) / log(2)
   + 200 * {stat:gap_coverage_fraction}
   - ({var:view_zenith} + {var:solar_zenith})
 ```
 
-`stat:area_crs` is calculated from each component's geometry after outline clipping
+`stat:polygon_area` is calculated from each component's geometry after outline clipping
 and before ownership subtraction/buffering. Holes are subtracted. It uses squared
 CRS units; the example uses metres, making `/1000000` an area in km². Doubling a
 component's area offsets five degrees of worse combined view/solar zenith.
@@ -112,7 +112,7 @@ each owned piece before claiming its area. Optional
 `param:postprocess_footprints_params: {}` forwards keyword arguments to that
 function; omitted options inherit its current defaults. Input/output paths are
 managed internally. Removed areas remain available to later candidates, and gap
-ranking uses the cleaned ownership. With `stat:area_crs`, each ranked component
+ranking uses the cleaned ownership. With `stat:polygon_area`, each ranked component
 is processed separately. A candidate removed entirely is skipped. The overlap
 buffer and source clipping still happen afterward, retaining only components
 containing owned area. This prevents new detached islands, but does not guarantee
@@ -147,43 +147,61 @@ executor workers without changing the installed SpectralMatch files.
 
 ## mask_rasters
 
-`param:seperate_multipolygons: true` writes one cropped raster for each disconnected
-retained polygon. For an output base `scene_masked.tif`, files are
-`scene_masked_1.tif`, `scene_masked_2.tif`, etc. Numbering restarts for each input
-and follows polygon bounds in increasing coordinate order. Overlapping/touching
-mask features are dissolved before splitting; interior holes remain masked.
-An exclude mask splits the remaining raster area. The default is `false`.
+Scene splitting belongs to `create_footprints`, normally the
+`standardize_mosaic_coverage` step. Set `param:seperate_multipolygons: true`
+there. After ranking, cleanup and buffering, final coverage is dissolved per
+source and written as one polygon per child, with stable `_coverage_#` IDs.
+The GeoPackage retains `scene_id`, `parent_scene_id`, `source_input`,
+`source_image`, `image_path`, and `component_index`.
 
-The plugin reports the resulting scene changes directly to core. Each returned
-numbered file becomes an independent scene with its own `current_image_paths`,
-`file_path`, scene ID and basename, and an empty naming suffix. Parent metadata
-and protected source paths are inherited. No additional import step is needed.
+Core restores these child scenes from a completed GeoPackage during planning
+when reuse is enabled. No raster calculations or original source reads are
+needed to reconstruct the mapping. Existing downstream adjustments can then
+satisfy the plan even when intermediate cropped rasters have been cleaned up.
+Incomplete files are rejected. Old GeoPackages must be migrated or regenerated;
+there is no legacy raster-splitting fallback.
 
 ```yaml
+standardize_mosaic_coverage:
+  plugin: create_footprints
+  core:run: true
+  core:require_outputs: param:output_polygons
+  param:input_images: collect:polygonized_footprint_path
+  param:footprint_source: vector_bounds
+  const:coverage_mask: expr:const.temp_dir & '/coverage.gpkg'
+  param:output_polygons: const:coverage_mask
+  param:seperate_multipolygons: true
+
 mask_mosaic_coverage:
   plugin: mask_rasters
   core:run: true
   param:input_images: collect:current_image_paths
-  var:suffix: expr:var.suffix & '_coverage'
-  var:current_image_paths: expr:const.temp_dir & '/coverage/' & var.basename & var.suffix & '.tif'
+  param:image_ids: collect:scene_id
+  var:suffix: ""
+  var:current_image_paths: expr:const.temp_dir & '/coverage/' & var.basename & '.tif'
   param:output_images: collect:current_image_paths
   core:requires: const:coverage_mask
-  param:vector_mask: [include, const:coverage_mask, const:spectralmatch.image_field_name]
-  param:seperate_multipolygons: true
-  param:resume_from_outputs: "yes"
+  param:vector_mask: [include, const:coverage_mask, scene_id]
 ```
 
-Downstream steps continue using `collect:current_image_paths` and `var:basename`.
-`returned:$` still exposes the ordinary flat output-path list if requested.
-Only actual returned outputs are used, so stale numbered files are ignored.
-Native reuse restores the same scene mapping without rewriting completed files.
-An empty component list raises a clear no-coverage error.
+Masking has ordinary explicit output paths and never changes the scene list.
+Each ID selects exactly one saved component, even when multiple children read
+the same source raster. Missing or duplicate IDs fail instead of silently
+masking the full parent. Native per-file reuse is also available through
+`param:resume_from_outputs`.
 
-Core tracks numbered files for validation, collisions, overviews, cleanup and
-transfers. Scene replacement happens after successful execution, never during
-planning. HPC preparation of a downstream suffix must first run through the
-splitting step with `run_to_step_before_prepare`; a terminal masking-only job can
-be staged directly. Connected narrow arms are not split off.
+Parent variables and protected source paths are inherited by children. Before
+passing metadata to a later footprint calculation, refresh the ID:
+
+```yaml
+  var:footprint_metadata.scene_id: var:scene_id
+  param:metadata_records: collect:footprint_metadata
+```
+
+To retain adjustment rasters, mark that step's outputs with
+`core:require_outputs: param:output_images`. Disable automatic cleanup with
+`core:delete_temp_steps_proactively: false` and `core:delete_temp_dir: false`
+when retaining all intermediates is desired.
 
 ::: vhrharmonize.plugins.mask_rasters
 

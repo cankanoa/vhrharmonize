@@ -74,6 +74,7 @@ class FunctionPlugin:
     var_path_return = None  # Primary path within each returned scene; used by core:satisfies and HPC mappings.
     source_file_protection_paths_return = None
     removes_scenes = False  # Runtime-only hook; never changes scene discovery/planning.
+    restores_scenes_from_outputs = False
     directory_parameters = {}  # Declared directory context location -> function parameter accepting that directory.
     discovery_input_parameter = None  # Optional parameter name for discovery upload labels.
     # Each set contains function argument names, not filenames. Opt in separately.
@@ -109,9 +110,19 @@ class FunctionPlugin:
 
         settings contains raw param:/var:/const: YAML settings. Return True if
         uncertain: core waits for execution before planning downstream records.
-        This is an aggregate, runtime-only operation, never a discovery call.
+        Processing is runtime-only. A plugin may separately opt into read-only
+        scene restoration from its completed outputs during planning.
         """
         return False
+
+    def restore_scene_updates(self, *, params):
+        """Read PluginResult from completed outputs without processing inputs.
+
+        Opt in with restores_scenes_from_outputs. Core checks reuse policy and
+        declared outputs first. This hook must not write files or open source
+        rasters; unavailable or inconsistent scene metadata must raise an error.
+        """
+        raise NotImplementedError
 
     def output_files(self, *, params):
         """Override actual file lists for outputs whose arguments are naming bases.

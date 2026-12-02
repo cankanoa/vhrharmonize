@@ -302,6 +302,14 @@ Generated outputs remain temporary unless selected as required products.
 
 Optional declarations:
 
+Scene-changing plugins may opt into `restores_scenes_from_outputs = True` and
+implement `restore_scene_updates(params=...) -> PluginResult`. Core invokes this
+read-only hook during planning only after ordinary output validation and reuse
+checks succeed. It must restore identities and parent mappings from saved
+outputs, without processing source data or writing files. Normal processing
+still uses `run`, and uncached splits remain execution barriers.
+
+
 To remove existing scenes after a processing step executes, use the runtime
 `removes_scenes` / `scene_ids_to_remove` interface described above. It does not
 create a planning barrier.

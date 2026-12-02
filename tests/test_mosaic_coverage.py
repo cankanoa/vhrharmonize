@@ -35,7 +35,7 @@ def test_worldview_caches_vectors_then_recalculates_seamline_footprints():
     assert early["param:footprint_source"] == "vector_bounds"
     assert early["param:input_images"] == "collect:polygonized_footprint_path"
     assert "param:input_vectors" not in early
-    assert "{stat:area_crs}" in early["param:image_rank_function"]
+    assert "{stat:polygon_area}" in early["param:image_rank_function"]
     assert "{stat:gap_coverage_fraction}" in early["param:image_rank_function"]
     assert recipe["polygonize_images"]["core:scope"] == "var"
     assert "var:current_image_paths" not in recipe["polygonize_images"]
@@ -132,8 +132,9 @@ def test_coverage_does_not_execute_or_filter_scenes_during_planning(tmp_path, mo
         "polygonize": recipe["polygonize_images"],
         "coverage": {**recipe["standardize_mosaic_coverage"], "param:outline_path": outline,
                      "param:outline_layer": None,
-                     "param:image_rank_function": "{quality}", "param:extrude_distance": 1},
-        "mask": {**recipe["mask_mosaic_coverage"], "param:seperate_multipolygons": False},
+                     "param:image_rank_function": "{quality}", "param:extrude_distance": 1, "param:seperate_multipolygons": False},
+        "mask": {**recipe["mask_mosaic_coverage"], "param:image_ids": None,
+                 "var:suffix": "expr:var.suffix & '_coverage'"},
         "footprints": recipe["create_aligned_footprints"],
         "inspect": {"plugin": "inspect_coverage", "core:run": True, "core:require_outputs": True,
                     "core:requires": "const:footprints",

@@ -604,6 +604,8 @@ polygonize_images:
 # This invokes the same plugin as the later valid-data footprint step.
 standardize_mosaic_coverage:
   plugin: create_footprints
+  core:require_outputs: param:output_polygons # Retain the saved child-scene mapping.
+  param:seperate_multipolygons: true # One saved polygon and stable scene ID per connected component.
   param:compression: false # Default: true. Uncompressed intermediate TIFFs, including temporary rasters.
   core:run: true # true | false; default: false. Reduce the area processed by SpectralMatch.
   param:input_images: collect:polygonized_footprint_path # Saved per-image vectors; original image IDs and attributes are read from each file.
@@ -636,12 +638,12 @@ mask_mosaic_coverage:
   param:compression: false # Default: true. Uncompressed intermediate TIFFs, including temporary rasters.
   core:run: true # true | false; default: false. Apply initial coverage before joint coregistration.
   param:input_images: collect:current_image_paths # path list; required. Only scenes retained by standardize_mosaic_coverage.
-  var:suffix: expr:var.suffix & '_coverage'
+  param:image_ids: collect:scene_id # Exact saved component IDs; several children can share a source raster.
+  var:suffix: ""
   var:current_image_paths: expr:const.temp_dir & '/mask_mosaic_coverage/' & var.basename & var.suffix & '.tif'
   param:output_images: collect:current_image_paths # path list; required. Cropped rasters used by subsequent processing.
   core:requires: const:coverage_mask
   param:vector_mask: [include, const:coverage_mask, const:spectralmatch.image_field_name] # [include|exclude, path, optional_field] | null; default: null.
-  # param:seperate_multipolygons: false # true | false; default: false. Export disconnected pieces as _1, _2, etc. See the mask_rasters API for collecting the resulting paths.
 
 # Jointly register overlapping imagery before matching.
 joint_coregistration:
@@ -708,6 +710,7 @@ create_aligned_footprints:
   core:run: true # true | false; default: false. Calculate actual footprints for final seamlines.
   # core:require_outputs: param:output_polygons # Default: false. Uncomment to retain the polygon file.
   param:input_images: collect:current_image_paths # path list; required. Current rasters in scene order.
+  var:footprint_metadata.scene_id: var:scene_id # Keep metadata synchronized with split scene identities.
   param:metadata_records: collect:footprint_metadata # JSON object list | null; default: null. Flat attributes and optional GeoJSON geometry in image order; mutually exclusive with metadata_csv.
   const:footprints: expr:const.temp_dir & '/create_aligned_footprints/footprints.gpkg'
   param:output_polygons: const:footprints # path; required. Reuse through global/local matching and seamline preparation.
@@ -922,7 +925,6 @@ mask_rasters:
   core:requires: const:spectralmatch.mask
   param:output_images: collect:current_image_paths # path list | template/folder; required. Defines output files from a template path, folder, or list of paths (with the same length as the input).
   param:vector_mask: [include, const:spectralmatch.mask, const:spectralmatch.image_field_name] # [include|exclude, path, optional_field] | null; default: null. Example: [include, /path/to/seamline_mask.gpkg, image].
-  # param:seperate_multipolygons: false # true | false; default: false. Export disconnected pieces as _1, _2, etc. See the mask_rasters API for collecting the resulting paths.
   # param:window_size: null # positive integer | null; default: null. Tile size for processing tiles. Inherits shared.param:window_size when set.
   # param:debug_logs: false # true | false; default: false. If True, prints progress. Inherits shared.param:debug_logs when set.
   # param:cache: null # positive GB | null; default: null. Parallelization strategy at the window level within each image. Inherits shared.param:cache when set.

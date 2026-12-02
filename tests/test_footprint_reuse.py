@@ -44,7 +44,7 @@ def test_completed_raw_footprints_reuse_without_calling_polygonizer(
 
 
 @pytest.mark.parametrize("change", [
-    {"param:image_rank_function": "{stat:area_crs}"},
+    {"param:image_rank_function": "{stat:polygon_area}"},
     {"param:extrude_distance": 500},
     {"param:outline_path": "outline.gpkg"},
 ])
@@ -72,7 +72,7 @@ def test_coverage_reuses_without_calling_function(tmp_path, make_test_raster, mo
 
 def test_explicit_rerun_does_not_reuse(tmp_path, make_test_raster):
     config = recipe(tmp_path, make_test_raster)
-    config["footprints"]["param:image_rank_function"] = "{stat:area_crs}"
+    config["footprints"]["param:image_rank_function"] = "{stat:polygon_area}"
     Workflow(config).run()
     config["footprints"]["core:reuse"] = False
     workflow = Workflow(config)
@@ -84,7 +84,7 @@ def test_explicit_rerun_does_not_reuse(tmp_path, make_test_raster):
 def test_incomplete_cache_recomputed_even_with_validation_disabled(tmp_path, make_test_raster, postfix, ranked):
     config = recipe(tmp_path, make_test_raster)
     if ranked:
-        config["footprints"]["param:image_rank_function"] = "{stat:area_crs}"
+        config["footprints"]["param:image_rank_function"] = "{stat:polygon_area}"
     Workflow(config).run()
     output = tmp_path / "footprints.gpkg"
     marker = Path(str(output) + ".incomplete")

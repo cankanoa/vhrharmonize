@@ -1197,7 +1197,9 @@ class Workflow:
             plugin = load_plugin(node.step["plugin"])
             reuse = node.step.get("reuse", self.controls["run_from_existing"])
             scene_update = self._updates_scenes(node.step, plugin)
-            values_ready = not (plugin.var_records_return or scene_update) and all(self._known(node.context, name) for name in node.demanded_values)
+            values_ready = not plugin.var_records_return and (
+                not scene_update or plugin.restores_scenes_from_outputs
+            ) and all(self._known(node.context, name) for name in node.demanded_values)
             unresolved = any(contains_pending(node.params.get(name)) for name in file_parameter_names(node.file_features, "output"))
             unresolved |= node.requirements_pending
             unresolved |= self.has_nonexecuting_steps and not node.parameter_overrides and (contains_pending(node.params) or contains_pending(node.requirements))
@@ -1325,6 +1327,11 @@ class Workflow:
 
     def _restore(self, node):
         """Publish only values already supplied by explicit context loads."""
+        plugin = load_plugin(node.step["plugin"])
+        if self._updates_scenes(node.step, plugin) and plugin.restores_scenes_from_outputs:
+            node.runtime_base = deepcopy(self._runtime_context(node))
+            self._finish(node, plugin.restore_scene_updates(params=deepcopy(node.params)))
+            node.status = "loaded"
         values = {name: lookup(node.context, name) for name in node.dynamic_names if self._known(node.context, name)}
         self._publish_values(node, values)
         self._restored_nodes.add(node.index)
@@ -1620,7 +1627,9 @@ class Workflow:
         if self.barrier_index is None:
             return
         node = next(n for n in self.nodes if n.step_index == self.barrier_index)
-        if self._updates_scenes(node.step):
+        plugin = load_plugin(node.step["plugin"])
+        restore_scenes = self._updates_scenes(node.step, plugin)
+        if restore_scenes and (node.status != "loaded" or not plugin.restores_scenes_from_outputs):
             return  # Processing must never run during discovery or dry-run.
         if node.step.get("execution_mode", "run") != "run":
             return
@@ -1635,7 +1644,7 @@ class Workflow:
             return
         if contains_pending(node.params):
             return
-        if any(
+        if not restore_scenes and any(
             not os.path.exists(p)
             for p in [*node.paths("input_existence_check_paths"), *node.requirements]
         ):
