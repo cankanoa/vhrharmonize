@@ -13,14 +13,13 @@ def test_native_mesh_controls_and_optional_footprints(monkeypatch):
     module = importlib.import_module('vhrharmonize.plugins.markov_triangles')
     parameters = function_parameters(module.markov_triangles)
     assert 'mesh_spacing' not in parameters
-    assert parameters['mesh_max_triangle_area'].default == 10000
-    assert parameters['mesh_min_triangle_angle'].default == 20
+    assert {key for key in parameters if key.startswith('mesh_')} == {'mesh_max_edge_length_curve'}
+    assert parameters['mesh_max_edge_length_curve'].default is None
     assert parameters['input_polygons'].default is None
     native = Mock(return_value='out.gpkg')
     monkeypatch.setattr(module, '_upstream', lambda: native)
     params = dict(input_images=['a.tif', 'b.tif'], input_polygons='footprints.gpkg',
-                  output_mask='out.gpkg', mesh_max_triangle_area=10000,
-                  mesh_min_triangle_angle=20)
+                  output_mask='out.gpkg', mesh_max_edge_length_curve=[[0, 20]])
     assert load_plugin('markov_triangles').run(params=params, shared={}) == 'out.gpkg'
     native.assert_called_once_with(**params)
 
@@ -32,6 +31,18 @@ def test_worldview_mesh_defaults():
     for path in paths:
         params = yaml.safe_load(path.read_text())['markov_triangles']
         assert 'param:mesh_spacing' not in params, path
-        assert params['param:mesh_max_triangle_area'] == 10000, path
-        assert params['param:mesh_min_triangle_angle'] == 20, path
+        assert {key for key in params if key.startswith('param:mesh_')} == {'param:mesh_max_edge_length_curve'}, path
+        assert params['param:mesh_max_edge_length_curve'] == [[0, 20], [100, 20], [400, 200], [500, 200]], path
         assert params.get('param:input_footprints', params.get('param:input_polygons')) == 'const:footprints', path
+
+
+def test_piecewise_profile_is_forwarded(monkeypatch):
+    module = importlib.import_module('vhrharmonize.plugins.markov_triangles')
+    parameters = function_parameters(module.markov_triangles)
+    assert parameters['mesh_max_edge_length_curve'].default is None
+    native = Mock(return_value='out.gpkg')
+    monkeypatch.setattr(module, '_upstream', lambda: native)
+    params = dict(input_images=['a.tif', 'b.tif'], input_footprints='footprints.gpkg',
+                  output_mask='out.gpkg', mesh_max_edge_length_curve=[[0, 20], [100, 20], [400, 200], [500, 200]])
+    assert load_plugin('markov_triangles').run(params=params, shared={}) == 'out.gpkg'
+    native.assert_called_once_with(**params)

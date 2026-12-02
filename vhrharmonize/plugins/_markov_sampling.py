@@ -216,10 +216,7 @@ class BoundedRasterSampler:
         """Preserve band order, masks, grid-edge tolerances and native fallback."""
         bands = tuple(bands)
         grid = self._grid(path, gsd)
-        inverse = gdal.InvGeoTransform(grid.GetGeoTransform())
-        x, y = coordinates.T
-        col = inverse[0] + inverse[1] * x + inverse[2] * y
-        row = inverse[3] + inverse[4] * x + inverse[5] * y
+        col, row = _native._pixel_coordinates(grid.GetGeoTransform(), coordinates)
         for values, size in ((col, grid.RasterXSize), (row, grid.RasterYSize)):
             values[np.isclose(values, size, rtol=0, atol=1e-7)] = size - 1e-7
             values[np.isclose(values, 0, rtol=0, atol=1e-7)] = 0

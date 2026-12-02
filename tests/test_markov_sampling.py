@@ -89,6 +89,24 @@ def test_cache_is_bounded_and_repeated_samples_reuse_tiles(tmp_path, monkeypatch
         sampler.close()
 
 
+@pytest.mark.parametrize('sampler_type', [sampling._native._RasterSampler, sampling.BoundedRasterSampler])
+def test_large_origin_roundoff_does_not_select_adjacent_nodata(tmp_path, sampler_type):
+    transform = (244575.92695420442, .37400000000000005, 0,
+                 2190356.9817425604, 0, -.3740000000000044)
+    point = np.array([[244583.69238247722, 2188291.7537425607]])
+    path, crs = raster(tmp_path / 'boundary.tif', width=24, height=5524, transform=transform)
+    with gdal.Open(path, gdal.GA_Update) as ds:
+        ds.GetRasterBand(1).Fill(165)
+        ds.GetRasterBand(1).WriteArray(np.array([[-9999]], dtype=np.int16), 20, 5522)
+    sampler = sampler_type(crs)
+    try:
+        # Native fallback must keep row 5521; absolute inverse-affine arithmetic
+        # incorrectly rounds it to row 5522, which is explicitly NoData here.
+        np.testing.assert_array_equal(sampler.sample(path, point, (1,), None), [[165.]])
+    finally:
+        sampler.close()
+
+
 def test_coarse_reads_use_tight_windows_and_only_extend_uncached_strips(tmp_path, monkeypatch):
     path, crs = raster(tmp_path / 'source.tif')
     sampler = sampling.BoundedRasterSampler(crs)
@@ -148,8 +166,8 @@ def test_real_solver_preserves_seamlines_in_worker_backends(tmp_path, execution)
 
     a, _ = raster(tmp_path / 'a.tif', width=32, height=32, transform=(0, 1, 0, 32, 0, -1))
     b, _ = raster(tmp_path / 'b.tif', width=32, height=32, transform=(16, 1, 0, 32, 0, -1))
-    params = dict(input_images=[a, b], mesh_max_triangle_area=16,
-                  mesh_min_triangle_angle=0, image_quality_weight=0)
+    params = dict(input_images=[a, b], mesh_max_edge_length_curve=[[0, 5.65685424949]],
+                   image_quality_weight=0)
     expected_path = str(tmp_path / 'expected.gpkg')
     actual_path = str(tmp_path / 'actual.gpkg')
     native_markov(**params, output_mask=expected_path)

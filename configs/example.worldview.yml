@@ -902,8 +902,7 @@ markov_triangles:
   # param:edge_variables_weights_gsds_bands: [["laplacian_difference", 1.0, ["native"], [1]], ["laplacian_magnitude", 0.25, [100], [1]]] # list; default: [["laplacian_difference", 1.0, ["native"], [1]], ["laplacian_magnitude", 0.25, [100], [1]]]. Terms [name_or_path, nonnegative weight, GSD selection, band selection]; use [value] for one value or {"average" | "largest" | "smallest": [values]} for two or more; GSDs are positive integers in CRS units or "
   # param:foreground_path: null # string | null; default: null. Optional polygon mask forbidding seams through protected interiors; infeasible coverage raises ValueError.
   # param:foreground_layer: null # string | null; default: null. Optional layer in foreground_path; None reads the default layer.
-  param:mesh_max_triangle_area: 10000 # Maximum triangle area in squared projected CRS units; default: 10000.
-  param:mesh_min_triangle_angle: 20 # Minimum angle in degrees, 0–30; default: 20. Boundary corners can be smaller.
+  param:mesh_max_edge_length_curve: [[0, 20], [100, 20], [400, 200], [500, 200]] # [boundary distance, maximum edge length] in projected units. Straight segments through every point, constant endpoint extensions; null uses this default.
   # param:quadtree_max_images_per_leaf: 16 # number; default: 16. Positive label-count target for quadtree leaves; defaults to 16.
   # param:quadtree_overlap: 0.1 # number; default: 0.1. Child-block overlap fraction in (0, 0.5); defaults to 0.1.
   # param:quadtree_max_depth: 8 # number; default: 8. Nonnegative quadtree subdivision limit; defaults to 8.

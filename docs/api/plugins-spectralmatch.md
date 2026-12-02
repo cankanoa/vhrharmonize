@@ -134,6 +134,21 @@ that every retained component contains a raster pixel.
 
 ## markov_triangles
 
+`param:mesh_max_edge_length_curve` accepts one or more
+`[distance from footprint boundary, maximum triangle edge length]` points in
+projected CRS units. Adjacent points are joined with straight segments; the
+first and last values extend horizontally beyond the endpoints. Distances must
+be nonnegative and strictly increasing, with positive nondecreasing edge lengths.
+For example, `[[0, 20], [100, 20], [400, 200], [500, 200]]` uses 20 m edges through
+100 m, grows linearly to 200 m edges at 400 m, then stays at 200 m in a metre-based
+CRS. This is also the default when the parameter is omitted or `null`.
+
+Only edge-length sizing is supported. Exact source boundaries divide the overlaps,
+while regions with only one eligible source are assigned directly. There is no
+angle-driven refinement of microscopic boundary segments. A three-million-face
+safety budget applies per node. Boundary clipping may produce shorter edges;
+the profile is an upper sizing bound, not a minimum triangle size.
+
 The adapter uses bounded raster sampling inside SpectralMatch's node workers.
 Each requested window is average-resampled with GDAL's chunked warper using a
 32 MiB warp budget and a separate 32 MiB sample cache. This avoids coarse warped
