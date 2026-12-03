@@ -168,8 +168,16 @@ def stage_workflow(config, *, config_dir, remote_work_dir=None, path_mappings=No
             remote = register(filename, owner)
             if filename in node.paths("output_hpc_download_paths") and (filename in node.paths("output_target_paths") if modern else not within(filename, node.directories["temp_dir"])):
                 downloads[filename] = remote
+                if (node.step.get("calculate_overviews") == "sidecar"
+                        and filename in node.paths("output_overview_calculation_paths")
+                        and Path(filename).suffix.lower() in {".tif", ".tiff"}):
+                    downloads[filename + ".ovr"] = register(filename + ".ovr", owner)
         if node.status == "loaded":
-            needed.update(node.demanded_paths & set(node.paths("output_hpc_staging_paths")))
+            reused = node.demanded_paths & set(node.paths("output_hpc_staging_paths"))
+            needed.update(reused)
+            if node.step.get("calculate_overviews") == "sidecar":
+                needed.update(p + ".ovr" for p in reused & set(node.paths("output_overview_calculation_paths"))
+                              if Path(p).suffix.lower() in {".tif", ".tiff"})
         else:
             for filename in [*node.paths("input_hpc_staging_paths"), *node.requirements]:
                 register(filename, owner)

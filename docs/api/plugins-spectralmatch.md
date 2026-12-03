@@ -21,6 +21,60 @@ merge_rasters(input_images=matched, output_image_path="mosaic.tif")
 
 ::: vhrharmonize.plugins.global_regression
 
+## hm_mog
+
+This aggregate plugin fits Liu et al.’s HM-RRN-MoG on co-registered overlap pixels.
+It writes one raster per scene. The first input anchors the radiometry by default.
+Set `reference_index` to select a different input (one-based), `max_samples`
+to bound the paired pixels read per overlap (default 65,536), and
+`max_iterations` to limit EM updates (default 10). For a mosaic, the function
+connects scenes through their largest overlaps. Each disconnected component
+has its own anchor. Brightness beyond the sampled range maps to the nearest
+fitted endpoint. [Paper, Algorithm 3](https://arxiv.org/abs/2111.12406)
+
+To run this step on the current images in a WorldView recipe, place it after
+aligned footprints and select the matching stages you want to evaluate.
+
+```yaml
+hm_mog:
+  plugin: hm_mog
+  core:run: true
+  param:input_images: collect:current_image_paths
+  param:input_footprints: const:footprints
+  var:suffix: expr:var.suffix & '_hm_mog'
+  var:current_image_paths: expr:const.temp_dir & '/hm_mog/' & var.basename & var.suffix & '.tif'
+  param:output_images: collect:current_image_paths
+  param:max_samples: 65536
+```
+
+::: vhrharmonize.plugins.hm_mog
+
+## spatial_latent_change
+
+This aggregate stage fits two-component histogram curves on registered overlaps and smoothly
+interpolates them over each scene. It accepts the shared SpectralMatch I/O and execution settings.
+Use the following stage after aligned footprints in a WorldView workflow.
+
+```yaml
+spatial_latent_change:
+  plugin: spatial_latent_change
+  core:run: true
+  param:input_images: collect:current_image_paths
+  param:input_footprints: const:footprints
+  var:suffix: expr:var.suffix & '_slc'
+  var:current_image_paths: expr:const.temp_dir & '/spatial_latent_change/' & var.basename & var.suffix & '.tif'
+  param:output_images: collect:current_image_paths
+  param:number_of_blocks: 500crs
+  param:reference_index: 1
+  param:max_samples: 8192
+```
+
+`image_threads` schedules overlap-block batches and output images. `tile_threads` shares
+in-memory windows across band workers when applying the curves. Directory and executor
+settings follow the other aggregate radiometric stages.
+
+::: vhrharmonize.plugins.spatial_latent_change
+
 ## local_block_adjustment
 
 ::: vhrharmonize.plugins.local_block_adjustment
@@ -134,20 +188,32 @@ that every retained component contains a raster pixel.
 
 ## markov_triangles
 
-`param:mesh_max_edge_length_curve` accepts one or more
-`[distance from footprint boundary, maximum triangle edge length]` points in
-projected CRS units. Adjacent points are joined with straight segments; the
-first and last values extend horizontally beyond the endpoints. Distances must
-be nonnegative and strictly increasing, with positive nondecreasing edge lengths.
-For example, `[[0, 20], [100, 20], [400, 200], [500, 200]]` uses 20 m edges through
-100 m, grows linearly to 200 m edges at 400 m, then stays at 200 m in a metre-based
-CRS. This is also the default when the parameter is omitted or `null`.
+`param:triangle_cost` and `param:edge_cost` are explicit expressions whose values
+are summed, with no additional weighting or normalization. Defaults are `"0"`
+for triangle assignments and edge length times (native Laplacian difference plus
+0.25 times 100-unit Laplacian magnitude) for cut edges. For example:
 
-Only edge-length sizing is supported. Exact source boundaries divide the overlaps,
-while regions with only one eligible source are assigned directly. There is no
-angle-driven refinement of microscopic boundary segments. A three-million-face
-safety budget applies per node. Boundary clipping may produce shorter edges;
-the profile is an upper sizing bound, not a minimum triangle size.
+```yaml
+param:triangle_cost: "0.001 * {stat:triangle_area} * {stat:seed_distance}"
+param:edge_cost: >-
+  {stat:edge_length} * (laplacian_difference(gsds=["native"], bands=[1])
+  + 0.25 * laplacian_magnitude(gsds=[100], bands=[1]))
+param:mesh_max_edge_length_by_seam_distance: {0: 200}
+param:seam_exploration_fraction: 0.10
+param:sampling_batch_memory_mb: 256
+```
+
+The former distance-to-footprint curve, scalar mesh size, and old Markov rank/weight
+parameters have been removed, including `input_polygons`. Use `input_footprints`.
+Initialization follows distances
+from low-coverage regions, resolving ties by footprint clearance and then the
+first comparison candidate, never identifier sorting. Initially unused images
+remain eligible. Each quadtree node solves once on a uniform mesh. The largest
+edge length in the mapping sets its size in projected CRS units. The WorldView
+example uses 200 metres. The exploration fraction sets the budget for measuring
+additional edges. The solver accepts a proposed seam when measurements on every
+cut edge confirm a lower cost.
+The sampling budget is per worker and excludes the mesh, graph and cached costs.
 
 The adapter uses bounded raster sampling inside SpectralMatch's node workers.
 Each requested window is average-resampled with GDAL's chunked warper using a

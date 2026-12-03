@@ -4,6 +4,8 @@ from typing import Any
 _EXPORTS = {
     "joint_coregistration": (".plugins.joint_coregistration", "joint_coregistration"),
     "global_regression": (".plugins.global_regression", "global_regression"),
+    "hm_mog": (".plugins.hm_mog", "hm_mog"),
+    "spatial_latent_change": (".plugins.spatial_latent_change", "spatial_latent_change"),
     "local_block_adjustment": (".plugins.local_block_adjustment", "local_block_adjustment"),
     "align_rasters": (".plugins.align_rasters", "align_rasters"),
     "create_footprints": (".plugins.create_footprints", "create_footprints"),

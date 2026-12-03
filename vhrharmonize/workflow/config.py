@@ -68,7 +68,6 @@ BOOLEANS = {
     "delete_final_json_first",
     "run",
     "reuse",
-    "calculate_overviews",
     "run_from_existing",
     "delete_temp_dir",
     "delete_temp_steps_proactively",
@@ -108,6 +107,8 @@ def _validate_settings(settings, *, shared=False, context_only=False):
                 raise ValueError("core:tile_threads must be a positive integer, cpu, num_cpu, or null")
             if name not in (SHARED_CONTROLS | {"run"} if shared else STEP_CONTROLS):
                 raise ValueError(f"Unknown {'shared ' if shared else ''}core setting: {name}")
+            if name == "calculate_overviews" and not (isinstance(value, bool) or value == "sidecar"):
+                raise ValueError(f"{key} must be true, false, or sidecar")
             if name in BOOLEANS and not isinstance(value, bool):
                 raise ValueError(f"{key} must be a boolean")
             if name in CONTEXT_CONTROLS:

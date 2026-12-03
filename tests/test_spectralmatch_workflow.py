@@ -16,6 +16,8 @@ from workflow_helpers import import_settings, install_function, stage, transfer
 FUNCTIONS = (
     "joint_coregistration",
     "global_regression",
+    "hm_mog",
+    "spatial_latent_change",
     "local_block_adjustment",
     "align_rasters",
     "create_footprints",
@@ -291,7 +293,6 @@ def test_worldview_function_chain_runs_stages_and_reuses_final_product(
         },
     }
     recipe['merge_rasters']['core:require_outputs'] = 'param:output_image_path'
-    recipe['merge_rasters']['core:calculate_overviews'] = True
     calls = []
     for name in ("global_regression", "local_block_adjustment"):
         module = importlib.import_module("vhrharmonize.plugins." + name)
@@ -359,6 +360,7 @@ def test_worldview_function_chain_runs_stages_and_reuses_final_product(
     assert calls[0][2] == calls[1][1]
     assert calls[1][2][0].endswith("_global_local.tif")
     assert remote.records[0]["context"]["var"]["current_image_paths"] == downloads[final]
+    assert Path(downloads[final + ".ovr"]).is_file()
     with gdal.Open(downloads[final]) as mosaic:
         assert mosaic.GetRasterBand(1).GetOverviewCount() == 2
     calls.clear()
@@ -367,6 +369,7 @@ def test_worldview_function_chain_runs_stages_and_reuses_final_product(
     import shutil
 
     shutil.copy2(downloads[final], final)
+    shutil.copy2(downloads[final + ".ovr"], final + ".ovr")
     local = Workflow(recipe)
     local.run()
     assert not calls

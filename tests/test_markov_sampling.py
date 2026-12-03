@@ -166,8 +166,8 @@ def test_real_solver_preserves_seamlines_in_worker_backends(tmp_path, execution)
 
     a, _ = raster(tmp_path / 'a.tif', width=32, height=32, transform=(0, 1, 0, 32, 0, -1))
     b, _ = raster(tmp_path / 'b.tif', width=32, height=32, transform=(16, 1, 0, 32, 0, -1))
-    params = dict(input_images=[a, b], mesh_max_edge_length_curve=[[0, 5.65685424949]],
-                   image_quality_weight=0)
+    params = dict(input_images=[a, b], mesh_max_edge_length_by_seam_distance={0: 5.65685424949},
+                   triangle_cost="0")
     expected_path = str(tmp_path / 'expected.gpkg')
     actual_path = str(tmp_path / 'actual.gpkg')
     native_markov(**params, output_mask=expected_path)

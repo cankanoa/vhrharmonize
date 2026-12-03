@@ -1115,6 +1115,9 @@ class Workflow:
 
     def _valid(self, node, output_paths):
         filenames = set(output_paths)
+        if node.step.get("calculate_overviews") == "sidecar":
+            filenames.update(p + ".ovr" for p in set(node.paths("output_overview_calculation_paths")) & filenames
+                             if Path(p).suffix.lower() in {".tif", ".tiff"})
         # Reuse always needs existing products. Only selected paths get format checks.
         return (
             # Directory contents are owned by the function (for example tiled outputs).
@@ -1495,6 +1498,7 @@ class Workflow:
             raster_grid=self.controls["validity_raster_grid"], check_stop=self.controls["validity_raster_check_stop"],
             validation_paths=tuple(node.paths("output_validation_paths")), overview_paths=tuple(overview_paths),
             compression=params.get("compression", True),
+            sidecar_overviews=node.step.get("calculate_overviews") == "sidecar",
             overview_scales=scales, log_to_console=self.controls["log_to_console"], step=node.step["name"],
         )
         if policy.postfix:

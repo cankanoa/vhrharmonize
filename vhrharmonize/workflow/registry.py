@@ -7,6 +7,8 @@ GROUP = "vhrharmonize.plugins"
 BUILTINS = {
     "joint_coregistration": "joint_coregistration:JointCoregistration",
     "global_regression": "global_regression:GlobalRegression",
+    "hm_mog": "hm_mog:HMMoG",
+    "spatial_latent_change": "spatial_latent_change:SpatialLatentChange",
     "local_block_adjustment": "local_block_adjustment:LocalBlockAdjustment",
     "align_rasters": "align_rasters:AlignRasters",
     "create_footprints": "create_footprints:CreateFootprints",

@@ -20,13 +20,14 @@ def calculate_raster_overviews(
     window_scales: Optional[Iterable[int]],
     *,
     resampling: str = "nearest",
+    sidecar: bool = False,
     log_to_console: bool = False,
     scene_basename: str | None = None,
     scene_index: int = 1,
     scene_total: int = 1,
     compression: bool = True,
     ) -> str:
-    """Build internal raster overviews.
+    """Build internal overviews or an external GDAL .ovr pyramid.
     Args:
         input_image_path: Input raster path.
         window_scales: Requested overview decimation factors.
@@ -46,6 +47,15 @@ def calculate_raster_overviews(
         factors.append(factor)
 
     if not factors:
+        return input_image_path
+
+    if sidecar:
+        from osgeo import gdal
+        with gdal.config_options({"COMPRESS_OVERVIEW": "DEFLATE" if compression else "NONE",
+                                  "BIGTIFF_OVERVIEW": "IF_SAFER"}), operation("Building overviews"):
+            with gdal.OpenEx(str(input_image_path), gdal.OF_RASTER | gdal.OF_READONLY) as dataset:
+                if dataset.BuildOverviews(resampling.upper(), factors) != 0:
+                    raise RuntimeError(f"Unable to create sidecar overviews for {input_image_path}")
         return input_image_path
 
     with rasterio.Env(COMPRESS_OVERVIEW="DEFLATE" if compression else "NONE"), rasterio.open(input_image_path, "r+") as dataset:

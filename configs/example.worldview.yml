@@ -42,7 +42,7 @@
 #   core:scope: var # var | aggregate; default: plugin scope; scene setters always aggregate.
 #   core:processing_direction: vertical # horizontal | vertical; default: shared.core:processing_direction.
 #   core:requires: [] # path/list; default: []. Extra file dependencies, not function arguments.
-#   core:calculate_overviews: false # true | false; default: false. Selected raster outputs; requires shared.param:window_scales.
+#   core:calculate_overviews: false # true (internal) | sidecar (.ovr) | false. Selected raster outputs; requires shared.param:window_scales.
 #   core:reuse: true # true | false; default: shared.core:run_from_existing.
 #   core:check_validity: null # around | before_reuse | null | false; default: null (disabled).
 #   core:require_outputs: false # false | true | param:name | [param:name, ...]; default: false. Request these outputs regardless of their directory.
@@ -806,7 +806,7 @@ local_block_adjustment:
   # param:io_threads: null # cpu | positive integer | null; default: null. Parallelism for IO operations. Inherits shared.param:io_threads when set.
   # param:window_size: null # positive integer | null; default: null. Output image tile size. Inherits shared.param:window_size when set.
   # param:save_as_cog: false # true | false; default: false. If True, saves output as a Cloud-Optimized GeoTIFF using proper band and block order. Inherits shared.param:save_as_cog when set.
-  # param:number_of_blocks: 100 # positive integer | [rows, columns] | coefficient_of_variation; default: 100. Integer, [rows, columns], or coefficient_of_variation
+  param:number_of_blocks: "500crs" # Target 500 m cells in EPSG:6635. Alternatively "3cnt" per scene or "[3,3]grd" across the mosaic.
   # param:alpha: 1.0 # number; default: 1.0. Blending factor between reference and local means.
   # param:correction_method: "offset" # gamma | linear | offset; default: "offset".
   # param:save_block_maps: null # list | null; default: null. Example: [/path/to/reference_block_map.tif, /path/to/local_block_maps/{}.tif].
@@ -890,26 +890,29 @@ markov_triangles:
   # core:require_outputs: param:output_mask # Default: false. Uncomment to request this output explicitly.
   const:spectralmatch.mask: expr:const.temp_dir & '/markov_triangles/markov_triangles.gpkg'
   param:input_images: collect:current_image_paths # path list | glob/folder; required. Raster folder, glob or path list; basenames without extensions must be unique.
-  param:output_mask: const:spectralmatch.mask # string; required. Output GeoPackage path, distinct from input vectors; stores image identifiers, image_path and raw quality_score.
+  param:output_mask: const:spectralmatch.mask # string; required. Output GeoPackage path, distinct from input vectors; stores image identifiers and image_path.
   param:input_footprints: const:footprints # string | null; default: null. Optional valid-data footprints; None polygonizes band-1 GDAL masks, while supplied polygons must match every image and are never regenerated.
-  # param:input_polygons: null # path | null; default: null. Legacy alias for input_footprints; do not pass both.
   param:input_layer: const:spectralmatch.polygon_layer # string; default: "footprints". Input footprint layer name; None selects the first layer.
   # param:output_layer: "seamlines" # string; default: "seamlines". Output polygon layer name; defaults to "seamlines".
   param:image_field_name: const:spectralmatch.image_field_name # string; default: "image". Footprint field containing each input basename without extension as a substring; matching pieces are dissolved using first-match attributes; defaults to "image". Explicit setup value.
-  # param:image_rank_function: null # string | null; default: null. Optional footprint-attribute expression using weighted() syntax, e.g.
-  # param:image_rank_descending: true # true | false; default: true. True favors larger quality scores, False favors smaller scores; defaults to True.
-  # param:image_quality_weight: 1.0 # number; default: 1.0. Nonnegative multiplier of assigned area times globally min-max-normalized quality penalty; zero removes quality preference; defaults to 1.
-  # param:edge_variables_weights_gsds_bands: [["laplacian_difference", 1.0, ["native"], [1]], ["laplacian_magnitude", 0.25, [100], [1]]] # list; default: [["laplacian_difference", 1.0, ["native"], [1]], ["laplacian_magnitude", 0.25, [100], [1]]]. Terms [name_or_path, nonnegative weight, GSD selection, band selection]; use [value] for one value or {"average" | "largest" | "smallest": [values]} for two or more; GSDs are positive integers in CRS units or "
   # param:foreground_path: null # string | null; default: null. Optional polygon mask forbidding seams through protected interiors; infeasible coverage raises ValueError.
   # param:foreground_layer: null # string | null; default: null. Optional layer in foreground_path; None reads the default layer.
-  param:mesh_max_edge_length_curve: [[0, 20], [100, 20], [400, 200], [500, 200]] # [boundary distance, maximum edge length] in projected units. Straight segments through every point, constant endpoint extensions; null uses this default.
+  # Strong interior preference favors assigning each triangle to an image with a nearby seed.
+  param:triangle_cost: "0.5 * {stat:triangle_area} * ({stat:seed_distance} / 100)"
+  # The mismatch scale is the 75th percentile measured in the three-image WorldView comparison.
+  param:edge_cost: >-
+    {stat:edge_length} * (1 + (laplacian_difference(gsds=["native"], bands=[1])
+    / 409.304095744))
+  param:mesh_max_edge_length_by_seam_distance: {0: 200} # Uniform mesh edge length in projected CRS units.
+  param:seam_exploration_fraction: 0.10 # Additional fresh-edge budget per mesh pass; 0 preserves initialization.
+  param:sampling_batch_memory_mb: 256 # Per-worker temporary sampling target; excludes mesh, graph and cached costs.
   # param:quadtree_max_images_per_leaf: 16 # number; default: 16. Positive label-count target for quadtree leaves; defaults to 16.
   # param:quadtree_overlap: 0.1 # number; default: 0.1. Child-block overlap fraction in (0, 0.5); defaults to 0.1.
   # param:quadtree_max_depth: 8 # number; default: 8. Nonnegative quadtree subdivision limit; defaults to 8.
   # param:solver_max_iterations: 50 # number; default: 50. Positive graph-cut sweep limit per node; defaults to 50; reaching the limit warns.
   # param:debug_logs: false # true | false; default: false. Print node sizes and processing details; defaults to False. Inherits shared.param:debug_logs when set.
   # param:resume_from_outputs: "no" # no | yes | validate; default: "no". "no" recomputes, "yes" reuses existing output, "validate" checks the requested polygon layer; incomplete outputs always recompute. Inherits shared.param:resume_from_outputs when set.
-  # External raster costs in edge_variables_weights_gsds_bands also need explicit core:requires paths.
+  # External raster_cost() paths in edge_cost also need explicit core:requires paths.
 
 # Clip rasters using the selected seamlines. The explicit requires link tracks the compound vector_mask file.
 mask_rasters:
@@ -940,7 +943,7 @@ merge_rasters:
   param:compression: true # Keep the final mosaic and its overviews compressed.
   core:run: true # true | false; default: false. Enable this step.
   # core:require_outputs: param:output_image_path # Requested deliverables; upstream steps run as needed.
-  # core:calculate_overviews: true # true | false; default: false. VHR builds overviews using shared.param:window_scales.
+  core:calculate_overviews: sidecar # Write mosaic.tif.ovr using shared.param:window_scales.
   param:input_images: collect:current_image_paths # path list | glob/folder; required. Defines input files from a glob path, folder, or list of paths.
   const:mosaic_path: expr:const.output_dir & '/mosaic.tif'
   param:output_image_path: const:mosaic_path # string; required. One mosaic in the shared output directory; output_tiles=True uses a folder.
