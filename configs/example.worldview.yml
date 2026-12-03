@@ -832,6 +832,7 @@ local_block_adjustment:
 #   param:reference_index: 1 # One-based index of the reference scene.
 #   param:number_of_blocks: 500crs # Target block side length in projected CRS units.
 #   param:max_samples: 8192 # Candidate pixel pairs per overlap block.
+#   param:min_overlap_area: 20.0 # Minimum pairwise overlap in squared CRS units (m² for EPSG:6635).
 #   param:max_iterations: 10
 #   param:uniform_share: 0.0 # Use the fitted stable-pixel weights.
 #   param:compression: false
