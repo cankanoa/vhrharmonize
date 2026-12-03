@@ -703,7 +703,7 @@ joint_coregistration:
   # param:resume_from_outputs: "no" # no | yes | validate; default: "no". 'no' (default) overwrites, 'yes' reuses existing outputs, or 'validate' reuses outputs that pass validation. Inherits shared.param:resume_from_outputs when set.
 
 # Alignment changes geometry. Rebuild exact valid-data footprints once here;
-# global/local radiometry reuse this file because they preserve the pixel grid.
+# Both radiometric methods reuse these polygons on the aligned pixel grid.
 create_aligned_footprints:
   plugin: create_footprints
   param:compression: false # Default: true. Uncompressed intermediate TIFFs, including temporary rasters.
@@ -713,7 +713,7 @@ create_aligned_footprints:
   var:footprint_metadata.scene_id: var:scene_id # Keep metadata synchronized with split scene identities.
   param:metadata_records: collect:footprint_metadata # JSON object list | null; default: null. Flat attributes and optional GeoJSON geometry in image order; mutually exclusive with metadata_csv.
   const:footprints: expr:const.temp_dir & '/create_aligned_footprints/footprints.gpkg'
-  param:output_polygons: const:footprints # path; required. Reuse through global/local matching and seamline preparation.
+  param:output_polygons: const:footprints # Reuse for radiometric matching and seamline preparation.
   param:output_layer: const:spectralmatch.polygon_layer # layer name; default: "footprints".
   param:image_field_name: const:spectralmatch.image_field_name # field name; default: "image". Aligned raster stem; later radiometric suffixes retain this identifier.
   # param:metadata_csv: null # path | null; default: null. Alternative CSV attributes; omit metadata_records when using this.
@@ -732,7 +732,8 @@ create_aligned_footprints:
   # param:resume_from_outputs: "no" # no | yes | validate; default: "no". Native raw-footprint reuse; coverage options always recompute.
 
 
-# Global radiometric regression between overlapping images.
+# Use global_regression followed by local_block_adjustment, or comment out both
+# complete steps and uncomment spatial_latent_change below.
 global_regression:
   plugin: global_regression
   param:pif_coregister: false # Default: false. Already joint-aligned; skip extra PIF alignment, retain seed matching and radiometric correction.
@@ -818,6 +819,23 @@ local_block_adjustment:
   # save_block_maps uses [reference_tif, local_tif_template]; $ is expanded by SpectralMatch.
   # load_block_maps uses [reference_tif_or_null, [local_tifs]_or_null].
   # Add existing load files to core:requires for HPC; diagnostic output templates are backend-managed.
+
+# Optional radiometric alternative. Uncomment the complete step when global and local matching are disabled.
+# spatial_latent_change:
+#   plugin: spatial_latent_change
+#   core:run: true
+#   param:input_images: collect:current_image_paths
+#   param:input_footprints: const:footprints # Sample within the aligned valid-data polygons.
+#   var:suffix: expr:var.suffix & '_latent'
+#   var:current_image_paths: expr:const.temp_dir & '/spatial_latent_change/' & var.basename & var.suffix & '.tif'
+#   param:output_images: collect:current_image_paths
+#   param:reference_index: 1 # One-based index of the reference scene.
+#   param:number_of_blocks: 500crs # Target block side length in projected CRS units.
+#   param:max_samples: 8192 # Candidate pixel pairs per overlap block.
+#   param:max_iterations: 10
+#   param:uniform_share: 0.0 # Use the fitted stable-pixel weights.
+#   param:compression: false
+
 # Optional footprint cleanup. Distances require a suitable projected CRS and image-specific tuning.
 postprocess_footprints:
   plugin: postprocess_footprints
