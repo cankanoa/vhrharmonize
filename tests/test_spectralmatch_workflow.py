@@ -52,7 +52,8 @@ def test_every_public_function_has_a_delegating_plugin(name, monkeypatch):
     monkeypatch.setattr(module, "_upstream", lambda: mock)
     result = load_plugin(name).run(params=supplied, shared={})
     assert result == ["result.tif"]
-    mock.assert_called_once_with(**supplied)
+    expected = {**supplied, "lookup_mode": "integer"} if name == "hm_mog" else supplied
+    mock.assert_called_once_with(**expected)
 
 
 def test_old_pipeline_and_statistics_are_not_registered():

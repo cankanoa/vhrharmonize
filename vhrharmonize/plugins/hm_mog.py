@@ -1,4 +1,6 @@
-"""hm_mog: thin adapter for the installed SpectralMatch function."""
+"""Legacy VHR adapter for the SpectralMatch hm_mog function name."""
+
+from typing import Literal
 
 from .spectralmatch_base import SpectralMatchPlugin
 from vhrharmonize.io.progress import call_with_progress, reports_progress
@@ -11,8 +13,8 @@ def _upstream():
 
 
 @reports_progress
-def hm_mog(*args, **kwargs):
-    """Call SpectralMatch's hm_mog with its native parameters."""
+def hm_mog(*args, lookup_mode: Literal["integer"] = "integer", **kwargs):
+    """Call SpectralMatch's integer HM-MoG."""
 
     for name in (
         "dask_scheduler",
@@ -21,7 +23,7 @@ def hm_mog(*args, **kwargs):
     ):
         if isinstance(kwargs.get(name), list):
             kwargs[name] = tuple(kwargs[name])
-    return call_with_progress(_upstream(), *args, **kwargs)
+    return call_with_progress(_upstream(), *args, lookup_mode=lookup_mode, **kwargs)
 
 
 hm_mog.__parameter_sources__ = (_upstream,)

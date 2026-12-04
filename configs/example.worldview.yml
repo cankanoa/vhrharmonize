@@ -732,8 +732,8 @@ create_aligned_footprints:
   # param:resume_from_outputs: "no" # no | yes | validate; default: "no". Native raw-footprint reuse; coverage options always recompute.
 
 
-# Use global_regression followed by local_block_adjustment, or comment out both
-# complete steps and uncomment spatial_latent_change below.
+# The default uses global_regression followed by local_block_adjustment.
+# To use spatial_latent_change, comment out both default steps and uncomment its block.
 global_regression:
   plugin: global_regression
   param:pif_coregister: false # Default: false. Already joint-aligned; skip extra PIF alignment, retain seed matching and radiometric correction.
@@ -829,12 +829,12 @@ local_block_adjustment:
 #   var:suffix: expr:var.suffix & '_latent'
 #   var:current_image_paths: expr:const.temp_dir & '/spatial_latent_change/' & var.basename & var.suffix & '.tif'
 #   param:output_images: collect:current_image_paths
-#   param:reference_index: 1 # One-based index of the reference scene.
-#   param:number_of_blocks: 500crs # Target block side length in projected CRS units.
-#   param:max_samples: 8192 # Candidate pixel pairs per overlap block.
+#   param:target_mode: consensus # consensus shares a common scale. fixed_reference follows reference_index.
+#   param:reference_index: 1 # One-based anchor for fixed_reference.
+#   param:joint_identity_weight: 0.01 # Keeps consensus centered on the original scene intensities.
+#   param:max_samples: 65536 # Candidate pixel pairs per overlap.
 #   param:min_overlap_area: 20.0 # Minimum pairwise overlap in squared CRS units (m² for EPSG:6635).
-#   param:max_iterations: 10
-#   param:uniform_share: 0.0 # Use the fitted stable-pixel weights.
+#   param:max_iterations: 50 # Maximum mixture updates per overlap fit.
 #   param:compression: false
 
 # Optional footprint cleanup. Distances require a suitable projected CRS and image-specific tuning.
