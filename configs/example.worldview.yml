@@ -820,7 +820,7 @@ local_block_adjustment:
   # load_block_maps uses [reference_tif_or_null, [local_tifs]_or_null].
   # Add existing load files to core:requires for HPC; diagnostic output templates are backend-managed.
 
-# Optional radiometric alternative. Uncomment the complete step when global and local matching are disabled.
+# Optional spatial latent-change consensus. To use this method, disable global_regression and local_block_adjustment.
 # spatial_latent_change:
 #   plugin: spatial_latent_change
 #   core:run: true
@@ -832,6 +832,9 @@ local_block_adjustment:
 #   param:target_mode: consensus # consensus shares a common scale. fixed_reference follows reference_index.
 #   param:reference_index: 1 # One-based anchor for fixed_reference.
 #   param:joint_identity_weight: 0.01 # Keeps consensus centered on the original scene intensities.
+#   param:analysis_resolution: 10.0 # Fit from averaged 10 m pixels in the projected CRS. Apply the corrections at native resolution.
+#   param:spatial_block_size: 1800.0 # Space local lookup centers 1,800 m apart. Interpolate toward whole-scene curves where support is weak.
+#   param:calculation_dtype: float64 # Match the numerical precision used in the 10 m fit.
 #   param:max_samples: 65536 # Candidate pixel pairs per overlap.
 #   param:min_overlap_area: 20.0 # Minimum pairwise overlap in squared CRS units (m² for EPSG:6635).
 #   param:max_iterations: 50 # Maximum mixture updates per overlap fit.

@@ -1,4 +1,4 @@
-"""VHR workflow adapter for whole-scene latent-change radiometric normalization."""
+"""VHR workflow adapter for latent-change radiometric normalization."""
 from .hm_mog import HMMoG
 from vhrharmonize.io.progress import call_with_progress, reports_progress
 
@@ -11,7 +11,7 @@ def _upstream():
 
 @reports_progress
 def spatial_latent_change(*args, **kwargs):
-    """Fit integer whole-scene lookups in fixed-reference or consensus mode."""
+    """Fit integer lookups in fixed-reference or consensus mode."""
     for name in ("dask_scheduler", "vector_mask", "window_scales"):
         if isinstance(kwargs.get(name), list):
             kwargs[name] = tuple(kwargs[name])
